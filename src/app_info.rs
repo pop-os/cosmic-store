@@ -166,6 +166,7 @@ pub struct AppInfo {
     pub screenshots: Vec<AppScreenshot>,
     pub urls: Vec<AppUrl>,
     pub monthly_downloads: u64,
+    pub priority: i64,
 }
 
 impl AppInfo {
@@ -185,6 +186,7 @@ impl AppInfo {
         component: Component,
         locale: &str,
         monthly_downloads: u64,
+        priority: i64,
     ) -> Self {
         let name = get_translatable(&component.name, locale);
         let summary = component
@@ -368,6 +370,7 @@ impl AppInfo {
             screenshots,
             urls,
             monthly_downloads,
+            priority,
             ..Default::default()
         }
     }
