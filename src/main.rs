@@ -1,7 +1,7 @@
 // Copyright 2023 System76 <info@system76.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use clap::Parser;
+use clap::{Args, Parser, Subcommand};
 use cosmic::{
     Application, ApplicationExt, Apply, Element, action,
     app::{Core, CosmicFlags, Settings, Task, context_drawer},
@@ -115,6 +115,19 @@ struct Cli {
     desktop_id: Option<String>,
     #[arg(long)]
     startup_notification_id: Option<String>,
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    #[command(about = "Select navigation page to open")]
+    Page(NavPageCommand),
+}
+
+#[derive(Args, Debug)]
+struct NavPageCommand {
+    nav_page: NavPage,
 }
 
 /// Runs application with these settings
@@ -149,11 +162,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     settings = settings.size_limits(Limits::NONE.min_width(420.0).min_height(300.0));
     settings = settings.exit_on_close(false);
 
+    let nav_page = match cli.command {
+        Some(Commands::Page(p)) => Some(p.nav_page),
+        _ => None,
+    };
+
     let mut flags = Flags {
         subcommand_opt: cli.subcommand_opt,
         config_handler,
         config,
         mode: Mode::Normal,
+        nav_page,
     };
 
     if let Some(codec) = flags
@@ -270,6 +289,7 @@ pub struct Flags {
     config_handler: Option<cosmic_config::Config>,
     config: Config,
     mode: Mode,
+    nav_page: Option<NavPage>,
 }
 
 //TODO
@@ -2161,7 +2181,11 @@ impl Application for App {
                 .text(nav_page.title())
                 .data::<NavPage>(nav_page)
                 .id();
-            if nav_page == NavPage::default() {
+            if let Some(start_page) = flags.nav_page {
+                if nav_page == start_page {
+                    nav_model.activate(id);
+                }
+            } else if nav_page == NavPage::default() {
                 //TODO: save last page?
                 nav_model.activate(id);
             }
