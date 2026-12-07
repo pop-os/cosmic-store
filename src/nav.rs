@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use clap::ValueEnum;
 use cosmic::widget;
 
 use crate::app_id::AppId;
@@ -47,7 +48,8 @@ impl Category {
 
 pub type CategoryIndex = HashMap<String, Vec<AppId>>;
 
-#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq, ValueEnum)]
+#[clap(rename_all = "kebab-case")]
 pub enum NavPage {
     #[default]
     Explore,
