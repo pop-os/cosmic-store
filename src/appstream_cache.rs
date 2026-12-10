@@ -196,7 +196,7 @@ impl AppstreamCache {
 
     /// Versioned filename of cache
     fn cache_filename() -> &'static str {
-        "appstream_cache-v3.bitcode-v0-6"
+        "appstream_cache-v4.bitcode-v0-6"
     }
 
     /// Remove all files from cache not matching filename
@@ -352,6 +352,21 @@ impl AppstreamCache {
         let duration = start.elapsed();
         log::info!("saved cache {:?} in {:?}", cache_name, duration);
     }
+    
+    fn unmap_pkgnames(
+        pkgnames_map: &mut HashMap<String, HashSet<AppId>>,
+        app_id: &AppId,
+        pkgnames: &[String],
+    ) {
+        for pkgname in pkgnames {
+            if let Some(app_ids) = pkgnames_map.get_mut(pkgname) {
+                app_ids.remove(app_id);
+                if app_ids.is_empty() {
+                    pkgnames_map.remove(pkgname);
+                }
+            }
+        }
+    }
 
     /// Reload from original package sources
     pub fn load_original(&mut self) {
@@ -429,20 +444,31 @@ impl AppstreamCache {
 
         for (origin_opt, infos, addons) in path_results {
             for (id, info) in infos {
+                if let Some(old) = self.infos.get(&id) {
+                    // TODO: read merge property & handle accordingly if it's present
+                    if info.priority < old.priority {
+                        continue;
+                    }
+                    Self::unmap_pkgnames(&mut self.pkgnames, &id, &old.pkgnames);
+                }
                 for pkgname in &info.pkgnames {
                     self.pkgnames
                         .entry(pkgname.clone())
                         .or_default()
                         .insert(id.clone());
                 }
-                if let Some(_old) = self.infos.insert(id.clone(), info) {
-                    //TODO: merge based on priority
-                    log::debug!("found duplicate info {:?}", id);
-                }
+                self.infos.insert(id, info);
             }
 
-            for addon in addons {
+            for (addon, addon_priority) in addons {
                 let id = AppId::new(&addon.id.0);
+                if let Some(old) = self.infos.get(&id) {
+                    // TODO: read merge property & handle accordingly if it's present
+                    if addon_priority < old.priority {
+                        continue;
+                    }
+                    Self::unmap_pkgnames(&mut self.pkgnames, &id, &old.pkgnames);
+                }
                 for extend_id in addon.extends.iter() {
                     self.addons
                         .entry(AppId::new(&extend_id.0))
@@ -456,11 +482,9 @@ impl AppstreamCache {
                     addon,
                     &self.locale,
                     stats::monthly_downloads(&id).unwrap_or(0),
+                    addon_priority,
                 ));
-                if let Some(_old) = self.infos.insert(id.clone(), addon_info) {
-                    //TODO: merge based on priority
-                    log::debug!("found duplicate info {:?}", id);
-                }
+                self.infos.insert(id, addon_info);
             }
         }
     }
@@ -581,7 +605,7 @@ impl AppstreamCache {
         &self,
         path: P,
         reader: R,
-    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<Component>), Box<dyn Error>> {
+    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<(Component, i64)>), Box<dyn Error>> {
         let start = Instant::now();
         let path = path.as_ref();
         //TODO: just running this and not saving the results makes a huge memory leak!
@@ -594,6 +618,7 @@ impl AppstreamCache {
             .get("version")
             .ok_or_else(|| ParseError::missing_attribute("version", "collection"))?;
         let origin_opt = e.attributes.get("origin");
+        let priority_opt = e.attributes.get("priority").and_then(|x| x.parse::<i64>().ok());
         let _arch_opt = e.attributes.get("architecture");
         let addons = Mutex::new(Vec::new());
         let infos: Vec<_> = e
@@ -605,10 +630,11 @@ impl AppstreamCache {
                 {
                     match Component::try_from(e) {
                         Ok(component) => {
+                            let priority = e.attributes.get("priority").and_then(|x| x.parse::<i64>().ok()).or(priority_opt).unwrap_or(0);
                             match component.kind {
                                 ComponentKind::DesktopApplication => {}
                                 ComponentKind::Addon => {
-                                    addons.lock().unwrap().push(component);
+                                    addons.lock().unwrap().push((component, priority));
                                     return None;
                                 }
                                 _ => {
@@ -629,6 +655,7 @@ impl AppstreamCache {
                                     component,
                                     &self.locale,
                                     monthly_downloads,
+                                    priority,
                                 )),
                             ));
                         }
@@ -660,7 +687,7 @@ impl AppstreamCache {
         &self,
         path: P,
         reader: R,
-    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<Component>), Box<dyn Error>> {
+    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<(Component, i64)>), Box<dyn Error>> {
         let start = Instant::now();
         let path = path.as_ref();
 
@@ -684,13 +711,14 @@ impl AppstreamCache {
         );
 
         // Extract metadata from first document
-        let (origin_opt, media_base_url_opt) = if let Some(first_doc) = values.first() {
+        let (origin_opt, media_base_url_opt, priority_opt) = if let Some(first_doc) = values.first() {
             (
                 first_doc["Origin"].as_str().map(|x| x.to_string()),
                 first_doc["MediaBaseUrl"].as_str().map(|x| x.to_string()),
+                first_doc["Priority"].as_i64(),
             )
         } else {
-            (None, None)
+            (None, None, None)
         };
 
         // Process remaining documents in parallel
@@ -1069,6 +1097,7 @@ impl AppstreamCache {
 
                         let id = AppId::new(&component.id.0);
                         let monthly_downloads = stats::monthly_downloads(&id).unwrap_or(0);
+                        let priority = value["Priority"].as_i64().or(priority_opt).unwrap_or(0);
                         Some((
                             id,
                             Arc::new(AppInfo::new(
@@ -1078,6 +1107,7 @@ impl AppstreamCache {
                                 component,
                                 &self.locale,
                                 monthly_downloads,
+                                priority,
                             )),
                         ))
                     }
