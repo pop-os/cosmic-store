@@ -952,10 +952,10 @@ impl App {
             Message::ToggleContextPage(context_page) => {
                 //TODO: ensure context menus are closed
                 if self.context_page == context_page {
-                    self.core.window.show_context = !self.core.window.show_context;
+                    self.core.toggle_show_context();
                 } else {
                     self.context_page = context_page;
-                    self.core.window.show_context = true;
+                    self.core.set_show_context(true);
                 }
             }
             Message::UpdateAll => {

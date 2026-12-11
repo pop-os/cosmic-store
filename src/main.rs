@@ -4,7 +4,7 @@
 use clap::Parser;
 use cosmic::{
     Application, ApplicationExt, Apply, Element, action,
-    app::{Core, CosmicFlags, Settings, Task, context_drawer},
+    app::{Core, CosmicFlags, Settings, Task},
     cosmic_config::{self, CosmicConfigEntry},
     cosmic_theme, executor,
     iced::widget::scrollable::AbsoluteOffset,
@@ -2311,9 +2311,9 @@ impl Application for App {
         {
             selected.screenshot_gallery = false;
             return Task::none();
-        } else if self.core.window.show_context {
+        } else if self.core.show_context() {
             // Close context drawer if open
-            self.core.window.show_context = false;
+            self.core.set_show_context(false);
         } else if self.search_active {
             // Close search if open
             self.search_active = false;
@@ -2371,33 +2371,29 @@ impl Application for App {
         self.handle_update(message)
     }
 
-    fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-
-        Some(match &self.context_page {
-            ContextPage::Operations => context_drawer::context_drawer(
+    fn context_drawer(&self) -> widget::ContextDrawer<'_, Message> {
+        match &self.context_page {
+            ContextPage::Operations => widget::context_drawer(
                 self.operations(),
                 Message::ToggleContextPage(ContextPage::Operations),
             )
             .title(fl!("operations")),
-            ContextPage::Settings => context_drawer::context_drawer(
+            ContextPage::Settings => widget::context_drawer(
                 self.settings(),
                 Message::ToggleContextPage(ContextPage::Settings),
             )
             .title(fl!("settings")),
-            ContextPage::ReleaseNotes(i, app_name) => context_drawer::context_drawer(
+            ContextPage::ReleaseNotes(i, app_name) => widget::context_drawer(
                 self.release_notes(*i),
                 Message::ToggleContextPage(ContextPage::ReleaseNotes(*i, app_name.clone())),
             )
             .title(app_name),
-            ContextPage::Repositories => context_drawer::context_drawer(
+            ContextPage::Repositories => widget::context_drawer(
                 self.repositories(),
                 Message::ToggleContextPage(ContextPage::Repositories),
             )
             .title(fl!("software-repositories")),
-        })
+        }
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
