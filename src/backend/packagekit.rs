@@ -428,11 +428,31 @@ impl Backend for Packagekit {
         if package_names.is_empty() {
             return Err(format!("{:?} missing package name", op.package_ids).into());
         }
-        let (_tx_details, tx_packages) = {
+        let tx_packages = if let OperationKind::Update = op.kind {
+            // Use the exact IDs from GetUpdates (a dist-upgrade plan)
+            // Important: resolving by name drops foreign-arch packages and forces held-back ones
+            let tx = self.transaction()?;
+            tx.get_updates(FilterKind::None as u64)?;
+            let (_tx_details, mut tx_packages) = transaction_handle(tx, |_, _| {})?;
+            // The backend's resolver handles new deps and removals itself,
+            // and new deps passed here would be marked as manually installed
+            // So we filter them here:
+            // Skip blocked(9) and the entries that are not updates:
+            // On PopOS 24: installing(12), removing(13), obsoleting(15), downgrading(20),
+            // On PopOS 26 (PackageKit 1.3) reports as install(27), remove(28), obsolete(29), downgrade(30).
+            tx_packages.retain(|p| {
+                !matches!(p.info, 9 | 12 | 13 | 15 | 20 | 27..=30)
+                    && p.package_id
+                        .split(';')
+                        .next()
+                        .is_some_and(|name| package_names.contains(&name))
+            });
+            tx_packages
+        } else {
             let tx = self.transaction()?;
             log::info!("resolve packages for {:?}", package_names);
             let filter = match &op.kind {
-                OperationKind::Install | OperationKind::Update => {
+                OperationKind::Install => {
                     FilterKind::NotInstalled as u64
                         | FilterKind::Newest as u64
                         | FilterKind::Arch as u64
@@ -442,7 +462,7 @@ impl Backend for Packagekit {
                 _ => 0,
             };
             tx.resolve(filter, &package_names)?;
-            transaction_handle(tx, |_, _| {})?
+            transaction_handle(tx, |_, _| {})?.1
         };
         let package_ids = tx_packages
             .iter()
