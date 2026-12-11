@@ -2311,9 +2311,9 @@ impl Application for App {
         {
             selected.screenshot_gallery = false;
             return Task::none();
-        } else if self.core.window.show_context {
+        } else if self.core.show_context() {
             // Close context drawer if open
-            self.core.window.show_context = false;
+            self.core.set_show_context(false);
         } else if self.search_active {
             // Close search if open
             self.search_active = false;
@@ -2371,12 +2371,8 @@ impl Application for App {
         self.handle_update(message)
     }
 
-    fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-
-        Some(match &self.context_page {
+    fn context_drawer(&self) -> context_drawer::ContextDrawer<'_, Message> {
+        match &self.context_page {
             ContextPage::Operations => context_drawer::context_drawer(
                 self.operations(),
                 Message::ToggleContextPage(ContextPage::Operations),
@@ -2397,7 +2393,7 @@ impl Application for App {
                 Message::ToggleContextPage(ContextPage::Repositories),
             )
             .title(fl!("software-repositories")),
-        })
+        }
     }
 
     fn dialog(&self) -> Option<Element<'_, Message>> {
