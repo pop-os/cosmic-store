@@ -8,7 +8,7 @@ dark = Tumšs
 light = Gaišs
 details = Informācija
 dismiss = Noraidīt ziņojumu
-create = Izveidot
+create = Radīt
 open = Atvērt
 remove = Noņemt
 cancelled = Atcelts
@@ -121,7 +121,7 @@ system-packages-summary =
     }
 recommended-flatpak-sources = Ieteicamie Flatpak avoti
 custom-flatpak-sources = Pielāgoti Flatpak avoti
-import-flatpakrepo = Importēt .flatpakrepo failu, lai pievienotu pielāgotu avotu
+import-flatpakrepo = Importēt .flatpakrepo datni, lai pievienotu pielāgotu avotu
 no-custom-flatpak-sources = Nav pielāgotu Flatpak avotu
 no-flatpak = Nav Flatpak atbalsta
 software-repositories = Programmatūras repozitoriji
