@@ -115,6 +115,8 @@ struct Cli {
     desktop_id: Option<String>,
     #[arg(long)]
     startup_notification_id: Option<String>,
+    #[arg(long)]
+    nav_page: Option<NavPage>,
 }
 
 /// Runs application with these settings
@@ -154,6 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         config_handler,
         config,
         mode: Mode::Normal,
+        nav_page: cli.nav_page,
     };
 
     if let Some(codec) = flags
@@ -270,6 +273,7 @@ pub struct Flags {
     config_handler: Option<cosmic_config::Config>,
     config: Config,
     mode: Mode,
+    nav_page: Option<NavPage>,
 }
 
 //TODO
@@ -2161,7 +2165,11 @@ impl Application for App {
                 .text(nav_page.title())
                 .data::<NavPage>(nav_page)
                 .id();
-            if nav_page == NavPage::default() {
+            if let Some(start_page) = flags.nav_page {
+                if nav_page == start_page {
+                    nav_model.activate(id);
+                }
+            } else if nav_page == NavPage::default() {
                 //TODO: save last page?
                 nav_model.activate(id);
             }
