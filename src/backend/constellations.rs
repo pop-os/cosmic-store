@@ -124,7 +124,6 @@ impl Backend for Constellations {
         self.update_catalog(refresh)?;
         for appstream_cache in self.appstream_caches.iter_mut() {
             appstream_cache.reload();
-            eprintln!("{:?}", appstream_cache.infos);
         }
         self.download_icons();
         Ok(())
