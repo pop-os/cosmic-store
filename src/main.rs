@@ -723,6 +723,8 @@ impl App {
                 tokio::task::spawn_blocking(move || {
                     let start = Instant::now();
                     let applet_provide = AppProvide::Id("com.system76.CosmicApplet".to_string());
+                    let theme_provide =
+                        AppProvide::Id("com.system76.CosmicThemeBundle".to_string());
                     let results =
                         Self::generic_search(&apps, &backends, |_id, info, _installed| {
                             if !matches!(info.kind, AppKind::DesktopApplication) {
@@ -735,8 +737,7 @@ impl App {
                                         return Some(-(info.monthly_downloads as i64));
                                     }
                                 } else if matches!(category, Category::CosmicThemeBundle) {
-                                    //TODO: use metadata instead of source ID
-                                    if info.source_id == "constellations" {
+                                    if info.provides.contains(&theme_provide) {
                                         return Some(-(info.monthly_downloads as i64));
                                     }
                                 } else {
@@ -782,7 +783,12 @@ impl App {
             }
             ExplorePage::PopularApps => {
                 Self::generic_search(apps, backends, |_id, info, _installed| {
+                    // Filter out things that are not desktop applications
                     if !matches!(info.kind, AppKind::DesktopApplication) {
+                        return None;
+                    }
+                    // Filter out things with no download data
+                    if info.monthly_downloads == 0 {
                         return None;
                     }
                     Some(-(info.monthly_downloads as i64))
@@ -809,7 +815,12 @@ impl App {
             }
             ExplorePage::RecentlyUpdated => {
                 Self::generic_search(apps, backends, |id, info, _installed| {
+                    // Filter out things that are not desktop applications
                     if !matches!(info.kind, AppKind::DesktopApplication) {
+                        return None;
+                    }
+                    // Filter out things that have no release information
+                    if info.releases.is_empty() {
                         return None;
                     }
                     // Finds the newest release and sorts from newest to oldest

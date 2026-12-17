@@ -208,6 +208,7 @@ impl App {
         }
         let is_installed = self.is_installed(selected_backend_name, selected_id, selected_info);
         let applet_provide = AppProvide::Id("com.system76.CosmicApplet".to_string());
+        let theme_provide = AppProvide::Id("com.system76.CosmicThemeBundle".to_string());
         let mut update_opt = None;
         if let Some(updates) = &self.updates {
             for (backend_name, package) in updates {
@@ -254,8 +255,7 @@ impl App {
         } else if waiting_refresh {
             // Do not show buttons while waiting for refresh
         } else if is_installed {
-            //TODO: use metadata instead of source ID
-            if selected_info.source_id == "constellations" {
+            if selected_info.provides.contains(&theme_provide) {
                 buttons.push(
                     widget::button::suggested(fl!("show-in-settings"))
                         .on_press(Message::OpenDesktopId(
