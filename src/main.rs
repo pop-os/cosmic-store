@@ -293,6 +293,7 @@ pub enum Message {
     CategoryIconsLoaded(&'static [Category], Vec<(usize, widget::icon::Handle)>),
     CheckUpdates,
     Config(Config),
+    ConstellationApply(AppId),
     DialogCancel,
     DialogConfirm,
     DialogPage(DialogPage),
@@ -347,6 +348,7 @@ pub enum Message {
     SelectExploreResult(ExplorePage, usize),
     SelectSearchResult(usize),
     SelectedAddonsViewMore(bool),
+    SelectedViewMoreMenu(bool),
     SelectedScreenshot(usize, String, Vec<u8>),
     SelectedScreenshotDecoded(usize, String, u32, u32, Vec<u8>),
     SelectedScreenshotShown(usize),
@@ -423,6 +425,7 @@ pub struct Selected {
     pub sources: Vec<SelectedSource>,
     pub addons: Vec<(AppId, Arc<AppInfo>)>,
     pub addons_view_more: bool,
+    pub view_more_menu: bool,
 }
 
 /// The [`App`] stores application-specific state.
@@ -1161,6 +1164,7 @@ impl App {
             sources,
             addons,
             addons_view_more: false,
+            view_more_menu: false,
         });
         self.update_scroll()
     }

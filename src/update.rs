@@ -28,7 +28,7 @@ use crate::explore::ExplorePage;
 use crate::nav::NavPage;
 use crate::operation::{Operation, OperationKind, RepositoryAdd};
 use crate::search::{apply_icons_to_results, preserve_icons_from};
-use crate::{App, DialogPage, GStreamerExitCode, Message, Mode};
+use crate::{App, AppId, DialogPage, GStreamerExitCode, Message, Mode};
 
 impl App {
     pub fn handle_update(&mut self, message: Message) -> Task<Message> {
@@ -141,6 +141,40 @@ impl App {
                     self.config = config;
                     return self.update_config();
                 }
+            }
+            Message::ConstellationApply(id) => {
+                #[cfg(not(feature = "constellations"))]
+                fn constellation_apply(_id: &AppId) -> Result<(), Box<dyn std::error::Error>> {
+                    Err("constellations feature not enabled".into())
+                }
+
+                #[cfg(feature = "constellations")]
+                fn constellation_apply(id: &AppId) -> Result<(), Box<dyn std::error::Error>> {
+                    use cosmic_theme_bundle_config::Store;
+                    let store = Store::new()?;
+                    for bundle in store.bundles()? {
+                        let Some(package) = bundle.package else {
+                            continue;
+                        };
+                        if &AppId::new(&package.package_id) == id {
+                            store.activate(&bundle.slug)?;
+                            return Ok(());
+                        }
+                    }
+                    Err(format!("failed to find constellation {}", id.raw()).into())
+                }
+
+                return Task::future(async move {
+                    tokio::task::spawn_blocking(move || match constellation_apply(&id) {
+                        Ok(()) => {}
+                        Err(err) => {
+                            log::warn!("failed to apply constellation {}: {}", id.raw(), err);
+                        }
+                    })
+                    .await
+                    .unwrap();
+                    action::none()
+                });
             }
             Message::DialogCancel => {
                 self.dialog_pages.pop_front();
@@ -429,6 +463,11 @@ impl App {
                 self.notification_opt = Some(notification);
             }
             Message::OpenDesktopId(desktop_id) => {
+                // Close view more menu (used by themes to open settings)
+                if let Some(selected) = &mut self.selected_opt {
+                    selected.view_more_menu = false;
+                }
+
                 #[cfg(feature = "desktop")]
                 {
                     self.open_desktop_id(desktop_id);
@@ -820,6 +859,11 @@ impl App {
             Message::SelectedAddonsViewMore(addons_view_more) => {
                 if let Some(selected) = &mut self.selected_opt {
                     selected.addons_view_more = addons_view_more;
+                }
+            }
+            Message::SelectedViewMoreMenu(view_more_menu) => {
+                if let Some(selected) = &mut self.selected_opt {
+                    selected.view_more_menu = view_more_menu;
                 }
             }
             Message::SelectedScreenshot(i, url, data) => {

@@ -206,7 +206,7 @@ impl Backend for Constellations {
 
                 let mut total_progress = 0.0;
                 let progress_increment = 100.0 / (artifacts.len() as f32);
-                for (package_id, url, sha256, size) in artifacts.iter() {
+                for (_package_id, url, sha256, size) in artifacts.iter() {
                     //TODO: validate url is in self.url?
                     //TODO: size limit?
                     let mut response =
