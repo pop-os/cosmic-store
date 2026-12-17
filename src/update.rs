@@ -150,7 +150,9 @@ impl App {
 
                 #[cfg(feature = "constellations")]
                 fn constellation_apply(id: &AppId) -> Result<(), Box<dyn std::error::Error>> {
+                    use cosmic::cosmic_theme::ThemeMode;
                     use cosmic_theme_bundle_config::Store;
+
                     let store = Store::new()?;
                     for bundle in store.bundles()? {
                         let Some(package) = bundle.package else {
@@ -158,6 +160,20 @@ impl App {
                         };
                         if &AppId::new(&package.package_id) == id {
                             store.activate(&bundle.slug)?;
+
+                            let is_dark = bundle.mode.is_dark();
+                            let helper = ThemeMode::config()?;
+                            let mut theme_mode = match ThemeMode::get_entry(&helper) {
+                                Ok(config) => config,
+                                Err((errs, config)) => {
+                                    log::warn!("failed to load theme mode: {:?}", errs);
+                                    config
+                                }
+                            };
+                            if theme_mode.is_dark != is_dark {
+                                theme_mode.set_is_dark(&helper, is_dark)?;
+                            }
+
                             return Ok(());
                         }
                     }
