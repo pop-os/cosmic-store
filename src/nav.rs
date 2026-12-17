@@ -80,6 +80,7 @@ impl NavPage {
             Self::Socialize,
             Self::Utilities,
             Self::Applets,
+            #[cfg(feature = "constellations")]
             Self::Constellations,
             Self::Installed,
             Self::Updates,
@@ -133,8 +134,7 @@ impl NavPage {
             Self::Socialize => icon_cache_icon("store-socialize-symbolic", 16),
             Self::Utilities => icon_cache_icon("store-utilities-symbolic", 16),
             Self::Applets => icon_cache_icon("store-applets-symbolic", 16),
-            //TODO: icon for constellations
-            Self::Constellations => icon_cache_icon("store-applets-symbolic", 16),
+            Self::Constellations => icon_cache_icon("store-constellations-symbolic", 16),
             Self::Installed => icon_cache_icon("store-installed-symbolic", 16),
             Self::Updates => icon_cache_icon("store-updates-symbolic", 16),
         }

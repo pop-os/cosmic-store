@@ -189,6 +189,7 @@ impl App {
         selected_backend_name: BackendName,
         selected_id: &AppId,
         selected_info: &Arc<AppInfo>,
+        view_more_menu: bool,
         addon: bool,
     ) -> Vec<Element<'_, Message>> {
         //TODO: more efficient checks
@@ -255,15 +256,73 @@ impl App {
         } else if waiting_refresh {
             // Do not show buttons while waiting for refresh
         } else if is_installed {
-            if selected_info.provides.contains(&theme_provide) {
-                buttons.push(
-                    widget::button::suggested(fl!("show-in-settings"))
-                        .on_press(Message::OpenDesktopId(
-                            "com.system76.CosmicSettings.Appearance.desktop".to_string(),
-                        ))
+            let view_more_button = if selected_info.provides.contains(&theme_provide) {
+                //TODO: store the ID of the active theme somewhere!
+                let theme = theme::active();
+                let cosmic = theme.cosmic();
+                if cosmic.name != selected_info.name {
+                    buttons.push(
+                        widget::button::suggested(fl!("apply"))
+                            .on_press(Message::ConstellationApply(selected_id.clone()))
+                            .into(),
+                    );
+                }
+
+                if buttons.is_empty() {
+                    buttons.push(
+                        widget::button::suggested(fl!("show-in-settings"))
+                            .on_press(Message::OpenDesktopId(
+                                "com.system76.CosmicSettings.Appearance.desktop".to_string(),
+                            ))
+                            .into(),
+                    );
+                    None
+                } else if view_more_menu {
+                    //TODO: this is from cosmic-settings, and should be cleaned up and put into libcosmic
+                    fn popup_button(message: Message, text: String) -> Element<'static, Message> {
+                        let spacing = cosmic::theme::spacing();
+                        widget::text::body(text)
+                            .align_y(Alignment::Center)
+                            .apply(widget::button::custom)
+                            .padding([spacing.space_xxxs, spacing.space_xs])
+                            .width(Length::Fill)
+                            .class(cosmic::theme::Button::MenuItem)
+                            .on_press(message)
+                            .into()
+                    }
+                    Some(
+                        widget::popover(
+                            widget::button::icon(widget::icon::from_name("view-more-symbolic"))
+                                .on_press(Message::SelectedViewMoreMenu(false)),
+                        )
+                        .position(widget::popover::Position::Bottom)
+                        .on_close(Message::SelectedViewMoreMenu(false))
+                        .popup(
+                            widget::column::with_capacity(1)
+                                .push(popup_button(
+                                    Message::OpenDesktopId(
+                                        "com.system76.CosmicSettings.Appearance.desktop"
+                                            .to_string(),
+                                    ),
+                                    fl!("show-in-settings"),
+                                ))
+                                .width(Length::Fixed(200.0))
+                                .apply(widget::container)
+                                .padding(theme::spacing().space_xxs)
+                                .class(theme::Container::Dropdown),
+                        )
                         .into(),
-                );
-            }
+                    )
+                } else {
+                    Some(
+                        widget::button::icon(widget::icon::from_name("view-more-symbolic"))
+                            .on_press(Message::SelectedViewMoreMenu(true))
+                            .into(),
+                    )
+                }
+            } else {
+                None
+            };
             //TODO: what if there are multiple desktop IDs?
             if let Some(desktop_id) = selected_info.desktop_ids.first() {
                 if selected_info.provides.contains(&applet_provide) {
@@ -297,6 +356,9 @@ impl App {
                         )))
                         .into(),
                 );
+            }
+            if let Some(button) = view_more_button {
+                buttons.push(button);
             }
         } else {
             buttons.push(
@@ -527,6 +589,7 @@ impl App {
                     selected.backend_name,
                     &selected.id,
                     &selected.info,
+                    selected.view_more_menu,
                     false,
                 );
                 column = column.push(
@@ -712,6 +775,7 @@ impl App {
                             selected.backend_name,
                             addon_id,
                             addon_info,
+                            false,
                             true,
                         );
                         list = list.add(
