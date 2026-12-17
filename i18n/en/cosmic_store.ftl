@@ -23,6 +23,8 @@ place-applet-desc = Choose where to add the applet before refining its position.
 panel = Panel
 dock = Dock
 place-and-refine = Place and refine
+apply = Apply
+show-in-settings = Show in Settings
 
 # Codec dialog
 codec-title = Install additional packages?
@@ -73,6 +75,7 @@ relax = Relax
 socialize = Socialize
 utilities = Utilities
 applets = Applets
+constellations = Constellations
 installed-apps = Installed apps
 updates = Updates
 

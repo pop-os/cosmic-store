@@ -116,6 +116,7 @@ pub fn package_card_view<'a>(
 
     let icon: Element<_> = match icon_opt {
         Some(icon) => widget::icon::icon(icon.clone())
+            .content_fit(cosmic::iced::ContentFit::Contain)
             .size(ICON_SIZE_PACKAGE)
             .into(),
         None => widget::space()
@@ -188,6 +189,7 @@ impl App {
         selected_backend_name: BackendName,
         selected_id: &AppId,
         selected_info: &Arc<AppInfo>,
+        view_more_menu: bool,
         addon: bool,
     ) -> Vec<Element<'_, Message>> {
         //TODO: more efficient checks
@@ -207,6 +209,7 @@ impl App {
         }
         let is_installed = self.is_installed(selected_backend_name, selected_id, selected_info);
         let applet_provide = AppProvide::Id("com.system76.CosmicApplet".to_string());
+        let theme_provide = AppProvide::Id("com.system76.CosmicThemeBundle".to_string());
         let mut update_opt = None;
         if let Some(updates) = &self.updates {
             for (backend_name, package) in updates {
@@ -253,6 +256,73 @@ impl App {
         } else if waiting_refresh {
             // Do not show buttons while waiting for refresh
         } else if is_installed {
+            let view_more_button = if selected_info.provides.contains(&theme_provide) {
+                //TODO: store the ID of the active theme somewhere!
+                let theme = theme::active();
+                let cosmic = theme.cosmic();
+                if cosmic.name != selected_info.name {
+                    buttons.push(
+                        widget::button::suggested(fl!("apply"))
+                            .on_press(Message::ConstellationApply(selected_id.clone()))
+                            .into(),
+                    );
+                }
+
+                if buttons.is_empty() {
+                    buttons.push(
+                        widget::button::suggested(fl!("show-in-settings"))
+                            .on_press(Message::OpenDesktopId(
+                                "com.system76.CosmicSettings.Appearance.desktop".to_string(),
+                            ))
+                            .into(),
+                    );
+                    None
+                } else if view_more_menu {
+                    //TODO: this is from cosmic-settings, and should be cleaned up and put into libcosmic
+                    fn popup_button(message: Message, text: String) -> Element<'static, Message> {
+                        let spacing = cosmic::theme::spacing();
+                        widget::text::body(text)
+                            .align_y(Alignment::Center)
+                            .apply(widget::button::custom)
+                            .padding([spacing.space_xxxs, spacing.space_xs])
+                            .width(Length::Fill)
+                            .class(cosmic::theme::Button::MenuItem)
+                            .on_press(message)
+                            .into()
+                    }
+                    Some(
+                        widget::popover(
+                            widget::button::icon(widget::icon::from_name("view-more-symbolic"))
+                                .on_press(Message::SelectedViewMoreMenu(false)),
+                        )
+                        .position(widget::popover::Position::Bottom)
+                        .on_close(Message::SelectedViewMoreMenu(false))
+                        .popup(
+                            widget::column::with_capacity(1)
+                                .push(popup_button(
+                                    Message::OpenDesktopId(
+                                        "com.system76.CosmicSettings.Appearance.desktop"
+                                            .to_string(),
+                                    ),
+                                    fl!("show-in-settings"),
+                                ))
+                                .width(Length::Fixed(200.0))
+                                .apply(widget::container)
+                                .padding(theme::spacing().space_xxs)
+                                .class(theme::Container::Dropdown),
+                        )
+                        .into(),
+                    )
+                } else {
+                    Some(
+                        widget::button::icon(widget::icon::from_name("view-more-symbolic"))
+                            .on_press(Message::SelectedViewMoreMenu(true))
+                            .into(),
+                    )
+                }
+            } else {
+                None
+            };
             //TODO: what if there are multiple desktop IDs?
             if let Some(desktop_id) = selected_info.desktop_ids.first() {
                 if selected_info.provides.contains(&applet_provide) {
@@ -286,6 +356,9 @@ impl App {
                         )))
                         .into(),
                 );
+            }
+            if let Some(button) = view_more_button {
+                buttons.push(button);
             }
         } else {
             buttons.push(
@@ -414,11 +487,9 @@ impl App {
             }
             row = row.push(widget::space::horizontal());
             row = row.push(
-                widget::button::icon(
-                    widget::icon::from_name("window-close-symbolic").size(16),
-                )
-                .class(theme::Button::Standard)
-                .on_press(Message::ScreenshotGallery(false)),
+                widget::button::icon(widget::icon::from_name("window-close-symbolic").size(16))
+                    .class(theme::Button::Standard)
+                    .on_press(Message::ScreenshotGallery(false)),
             );
             column = column.push(row);
         }
@@ -430,12 +501,10 @@ impl App {
             row = row.push(widget::space::horizontal().width(space_m));
             if has_multiple {
                 row = row.push(
-                    widget::button::icon(
-                        widget::icon::from_name("go-previous-symbolic").size(16),
-                    )
-                    .padding(spacing.space_xs)
-                    .class(theme::Button::Standard)
-                    .on_press(Message::ScreenshotGalleryPrev),
+                    widget::button::icon(widget::icon::from_name("go-previous-symbolic").size(16))
+                        .padding(spacing.space_xs)
+                        .class(theme::Button::Standard)
+                        .on_press(Message::ScreenshotGalleryPrev),
                 );
             }
             let image_element: Element<'_, Message> =
@@ -458,12 +527,10 @@ impl App {
             row = row.push(image_element);
             if has_multiple {
                 row = row.push(
-                    widget::button::icon(
-                        widget::icon::from_name("go-next-symbolic").size(16),
-                    )
-                    .padding(spacing.space_xs)
-                    .class(theme::Button::Standard)
-                    .on_press(Message::ScreenshotGalleryNext),
+                    widget::button::icon(widget::icon::from_name("go-next-symbolic").size(16))
+                        .padding(spacing.space_xs)
+                        .class(theme::Button::Standard)
+                        .on_press(Message::ScreenshotGalleryNext),
                 );
             }
             row = row.push(widget::space::horizontal().width(space_m));
@@ -522,12 +589,14 @@ impl App {
                     selected.backend_name,
                     &selected.id,
                     &selected.info,
+                    selected.view_more_menu,
                     false,
                 );
                 column = column.push(
                     widget::row::with_children([
                         match &selected.icon_opt {
                             Some(icon) => widget::icon::icon(icon.clone())
+                                .content_fit(cosmic::iced::ContentFit::Contain)
                                 .size(ICON_SIZE_DETAILS)
                                 .into(),
                             None => widget::space::horizontal()
@@ -706,6 +775,7 @@ impl App {
                             selected.backend_name,
                             addon_id,
                             addon_info,
+                            false,
                             true,
                         );
                         list = list.add(
@@ -904,8 +974,8 @@ impl App {
 
                                                 let max_results =
                                                     Self::explore_section_max_results(cols);
-                                            let results_len =
-                                                cmp::min(results.len(), max_results);
+                                                let results_len =
+                                                    cmp::min(results.len(), max_results);
 
                                                 column = column.push(
                                                     widget::column::with_children(vec![
