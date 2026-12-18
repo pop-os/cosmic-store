@@ -100,7 +100,7 @@ system-packages-summary =
     }
 system-packages = Järjestelmäpaketit
 comment = Sovelluskauppa COSMIC-työpöydälle
-keywords = App;Software;Store;Shop;Sovellus;Appi;Ohjelma;Ohjelmisto;Kauppa;Sovelluskauppa;
+keywords = App;Package;Program;Software;Store;Shop;Repository;Source;Install;Uninstall;Add;Remove;Update;Upgrade;Flatpak;Sovellus;Appi;Äppi;Paketti;Ohjelma;Ohjelmisto;Kauppa;Sovelluskauppa;Asennuslähde;Lähde;Asenna;Poista asennus;Päivitä;
 dismiss = Hylkää viesti
 place-and-refine = Sijoita ja hienosäädä
 place-applet-desc = Valitse mihin sovelma lisätään ennen sen sijainnin hienosäätöä.

@@ -8,7 +8,7 @@ dark = Tumšs
 light = Gaišs
 details = Informācija
 dismiss = Noraidīt ziņojumu
-create = Izveidot
+create = Radīt
 open = Atvērt
 remove = Noņemt
 cancelled = Atcelts
@@ -43,7 +43,7 @@ codec-header = „{ $application }” nepieciešamas papildu pakotnes, kas nodro
 codec-footer =
     Šo papildu pakotņu lietošana dažās valstīs var būt ierobežota.
     Jums jāpārliecinās, ka ir spēkā kāds no šiem nosacījumiem:
-     • Šie ierobežojumi neattiecas uz Jūsu juridiskās dzīvesvietas valsti
+     • Šie ierobežojumi neattiecas uz jūsu juridiskās dzīvesvietas valsti
      • Jums ir atļauja lietot šo programmatūru (piemēram, patenta licence)
      • Jūs lietojat šo programmatūru tikai pētniecības nolūkos
 codec-error = Pakotņu instalēšanas laikā radās kļūdas.
@@ -121,7 +121,7 @@ system-packages-summary =
     }
 recommended-flatpak-sources = Ieteicamie Flatpak avoti
 custom-flatpak-sources = Pielāgoti Flatpak avoti
-import-flatpakrepo = Importēt .flatpakrepo failu, lai pievienotu pielāgotu avotu
+import-flatpakrepo = Importēt .flatpakrepo datni, lai pievienotu pielāgotu avotu
 no-custom-flatpak-sources = Nav pielāgotu Flatpak avotu
 no-flatpak = Nav Flatpak atbalsta
 software-repositories = Programmatūras repozitoriji
