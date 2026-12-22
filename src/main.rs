@@ -282,6 +282,14 @@ impl CosmicFlags for Flags {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub enum ActivationToken {
+    #[default]
+    Pending,
+    None,
+    Some(String),
+}
+
 /// Messages that are used specifically by our [`App`].
 #[derive(Clone, Debug)]
 pub enum Message {
@@ -318,7 +326,7 @@ pub enum Message {
     MaybeExit,
     #[cfg(feature = "notify")]
     Notification(Arc<Mutex<notify_rust::NotificationHandle>>),
-    OpenDesktopId(String),
+    OpenDesktopId(String, ActivationToken),
     Operation(OperationKind, BackendName, AppId, Arc<AppInfo>),
     PeriodicUpdateCheck,
     PendingComplete(u64),
@@ -491,23 +499,27 @@ pub struct App {
 
 impl App {
     #[cfg(feature = "desktop")]
-    fn open_desktop_id(&self, desktop_id: String) {
+    fn open_desktop_id(
+        &self,
+        desktop_id: String,
+        env_vars: Vec<(String, String)>,
+    ) -> Task<Message> {
         #[cfg(feature = "desktop-systemd")]
         let Some(conn) = self.zbus_session_conn.clone() else {
             log::error!("no dbus session connection");
-            return;
+            return Task::none();
         };
 
         let gpus = self.gpus.clone();
-        tokio::task::spawn_blocking(move || {
-            let locales = fde::get_languages_from_env();
+        Task::future(async move {
+            tokio::task::spawn_blocking(move || {
+                let locales = fde::get_languages_from_env();
 
-            let desktop_entries = fde::Iter::new(fde::default_paths())
-                .map(|path| fde::DesktopEntry::from_path(path, Some(&locales)))
-                .filter_map(Result::ok)
-                .collect::<Vec<_>>();
+                let desktop_entries = fde::Iter::new(fde::default_paths())
+                    .map(|path| fde::DesktopEntry::from_path(path, Some(&locales)))
+                    .filter_map(Result::ok)
+                    .collect::<Vec<_>>();
 
-            tokio::spawn(async move {
                 let desktop_id = desktop_id.strip_suffix(".desktop").unwrap_or(&desktop_id);
                 let appid = fde::unicase::Ascii::new(desktop_id);
                 if let Some(desktop_entry) = fde::find_app_by_id(&desktop_entries, appid)
@@ -519,35 +531,40 @@ impl App {
                         Arc::from(locales),
                     );
 
-                    #[cfg(feature = "desktop-systemd")]
-                    {
-                        _ = cosmic_launch::spawn(
-                            &conn,
-                            &exec,
-                            None,
-                            gpus.as_deref().unwrap_or_default(),
-                            None,
-                            Vec::new(),
-                            &[] as &[String],
-                        )
-                        .await;
-                    }
+                    tokio::spawn(async move {
+                        #[cfg(feature = "desktop-systemd")]
+                        {
+                            _ = cosmic_launch::spawn(
+                                &conn,
+                                &exec,
+                                None,
+                                gpus.as_deref().unwrap_or_default(),
+                                None,
+                                env_vars,
+                                &[] as &[String],
+                            )
+                            .await;
+                        }
 
-                    #[cfg(not(feature = "desktop-systemd"))]
-                    {
-                        _ = cosmic_launch::spawn(
-                            &exec,
-                            None,
-                            gpus.as_deref().unwrap_or_default(),
-                            None,
-                            Vec::new(),
-                            &[] as &[String],
-                        )
-                        .await;
-                    }
+                        #[cfg(not(feature = "desktop-systemd"))]
+                        {
+                            _ = cosmic_launch::spawn(
+                                &exec,
+                                None,
+                                gpus.as_deref().unwrap_or_default(),
+                                None,
+                                env_vars,
+                                &[] as &[String],
+                            )
+                            .await;
+                        }
+                    });
                 }
-            });
-        });
+            })
+            .await
+            .unwrap();
+            action::none()
+        })
     }
 
     fn operation(&mut self, operation: Operation) {

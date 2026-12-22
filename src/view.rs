@@ -273,6 +273,7 @@ impl App {
                         widget::button::suggested(fl!("show-in-settings"))
                             .on_press(Message::OpenDesktopId(
                                 "com.system76.CosmicSettings.Appearance.desktop".to_string(),
+                                Default::default(),
                             ))
                             .into(),
                     );
@@ -303,6 +304,7 @@ impl App {
                                     Message::OpenDesktopId(
                                         "com.system76.CosmicSettings.Appearance.desktop"
                                             .to_string(),
+                                        Default::default(),
                                     ),
                                     fl!("show-in-settings"),
                                 ))
@@ -334,7 +336,10 @@ impl App {
                 } else {
                     buttons.push(
                         widget::button::suggested(fl!("open"))
-                            .on_press(Message::OpenDesktopId(desktop_id.clone()))
+                            .on_press(Message::OpenDesktopId(
+                                desktop_id.clone(),
+                                Default::default(),
+                            ))
                             .into(),
                     );
                 }
@@ -1060,6 +1065,7 @@ impl App {
                                             widget::button::standard(fl!("open"))
                                                 .on_press(Message::OpenDesktopId(
                                                     desktop_id.clone(),
+                                                    Default::default(),
                                                 ))
                                                 .into(),
                                         );
