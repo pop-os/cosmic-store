@@ -207,7 +207,7 @@ impl App {
                 break;
             }
         }
-        let is_installed = self.is_installed(selected_backend_name, selected_id, selected_info);
+        let installed = self.installed_package(selected_backend_name, selected_id, selected_info);
         let applet_provide = AppProvide::Id("com.system76.CosmicApplet".to_string());
         let theme_provide = AppProvide::Id("com.system76.CosmicThemeBundle".to_string());
         let mut update_opt = None;
@@ -255,12 +255,12 @@ impl App {
             )
         } else if waiting_refresh {
             // Do not show buttons while waiting for refresh
-        } else if is_installed {
+        } else if let Some(package) = installed {
             let view_more_button = if selected_info.provides.contains(&theme_provide) {
                 //TODO: store the ID of the active theme somewhere!
                 let theme = theme::active();
                 let cosmic = theme.cosmic();
-                if cosmic.name != selected_info.name {
+                if package.extra.get("bundle_name") != Some(&cosmic.name) {
                     buttons.push(
                         widget::button::suggested(fl!("apply"))
                             .on_press(Message::ConstellationApply(selected_id.clone()))
@@ -405,8 +405,8 @@ impl App {
             }
             None => {
                 //TODO: warning?
-                let installed = self.is_installed(backend_name, id, info);
-                sources.push(SelectedSource::new(backend_name, info, installed));
+                let installed = self.installed_package(backend_name, id, info);
+                sources.push(SelectedSource::new(backend_name, info, installed.is_some()));
             }
         }
         sources

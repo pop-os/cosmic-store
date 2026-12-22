@@ -1317,12 +1317,12 @@ impl App {
         cosmic::command::set_theme(self.config.app_theme.theme())
     }
 
-    fn is_installed_inner(
-        installed_opt: &Option<Vec<(BackendName, Package)>>,
+    fn installed_package_inner<'a>(
+        installed_opt: &'a Option<Vec<(BackendName, Package)>>,
         backend_name: BackendName,
         id: &AppId,
         info: &AppInfo,
-    ) -> bool {
+    ) -> Option<&'a Package> {
         if let Some(installed) = installed_opt {
             for (installed_backend_name, package) in installed {
                 if *installed_backend_name == backend_name
@@ -1330,7 +1330,7 @@ impl App {
                 {
                     // Simple app match found
                     if &package.id == id {
-                        return true;
+                        return Some(package);
                     }
 
                     // Search for matching pkgnames
@@ -1344,17 +1344,22 @@ impl App {
                             }
                         }
                         if found {
-                            return true;
+                            return Some(package);
                         }
                     }
                 }
             }
         }
-        false
+        None
     }
 
-    pub fn is_installed(&self, backend_name: BackendName, id: &AppId, info: &AppInfo) -> bool {
-        Self::is_installed_inner(&self.installed, backend_name, id, info)
+    pub fn installed_package<'a>(
+        &'a self,
+        backend_name: BackendName,
+        id: &AppId,
+        info: &AppInfo,
+    ) -> Option<&'a Package> {
+        Self::installed_package_inner(&self.installed, backend_name, id, info)
     }
 
     fn update_apps(&mut self) -> Task<Message> {
@@ -1411,12 +1416,13 @@ impl App {
                                             AppEntry {
                                                 backend_name: *backend_name,
                                                 info: info.clone(),
-                                                installed: Self::is_installed_inner(
+                                                installed: Self::installed_package_inner(
                                                     installed_ref,
                                                     *backend_name,
                                                     id,
                                                     info,
-                                                ),
+                                                )
+                                                .is_some(),
                                             },
                                         )
                                     })
