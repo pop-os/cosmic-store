@@ -120,10 +120,10 @@ pub fn backends<'a>(
         let (tx, rx) = tokio::sync::oneshot::channel();
         let locale = locale.to_owned();
 
-        tokio::task::spawn_blocking(move || {
+        tokio::spawn(async move {
             let start = Instant::now();
             log::info!("adding constellations backend");
-            _ = tx.send(match constellations::Constellations::new(&locale) {
+            _ = tx.send(match constellations::Constellations::new(&locale).await {
                 Ok(backend) => {
                     let backend: Arc<dyn Backend> = Arc::new(backend);
                     let duration = start.elapsed();
