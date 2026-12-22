@@ -275,12 +275,13 @@ impl App {
                     } => {
                         if let Some((_input, results)) = &self.search_results {
                             for (i, result) in results.iter().enumerate() {
-                                let installed = Self::is_installed_inner(
+                                let installed = Self::installed_package_inner(
                                     &self.installed,
                                     result.backend_name,
                                     &result.id,
                                     &result.info,
-                                );
+                                )
+                                .is_some();
                                 if installed != selected.contains(&i) {
                                     let kind = if installed {
                                         OperationKind::Uninstall { purge_data: false }
@@ -740,12 +741,14 @@ impl App {
                                 ));
                             }
                             for (i, result) in results.iter().enumerate() {
-                                if Self::is_installed_inner(
+                                if Self::installed_package_inner(
                                     &self.installed,
                                     result.backend_name,
                                     &result.id,
                                     &result.info,
-                                ) {
+                                )
+                                .is_some()
+                                {
                                     selected.insert(i);
                                 }
                             }

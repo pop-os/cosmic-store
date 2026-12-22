@@ -145,12 +145,14 @@ impl Backend for Constellations {
             let Some(info) = appstream_cache.infos.get(&id) else {
                 continue;
             };
+            let mut extra = HashMap::new();
+            extra.insert("bundle_name".to_string(), bundle.name.clone());
             installed.push(Package {
                 id: id.clone(),
                 icon: appstream_cache.icon(info),
                 info: info.clone(),
                 version: package.version.clone(),
-                extra: HashMap::new(),
+                extra,
             });
         }
         Ok(installed)
