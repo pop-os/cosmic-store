@@ -478,7 +478,7 @@ impl App {
             Message::Notification(notification) => {
                 self.notification_opt = Some(notification);
             }
-            Message::OpenDesktopId(desktop_id) => {
+            Message::OpenDesktopId(desktop_id, token) => {
                 // Close view more menu (used by themes to open settings)
                 if let Some(selected) = &mut self.selected_opt {
                     selected.view_more_menu = false;
@@ -486,7 +486,37 @@ impl App {
 
                 #[cfg(feature = "desktop")]
                 {
-                    self.open_desktop_id(desktop_id);
+                    use crate::ActivationToken;
+
+                    let mut env_vars = Vec::new();
+                    match token {
+                        ActivationToken::Pending => {
+                            #[cfg(feature = "wayland")]
+                            {
+                                use cosmic::iced::platform_specific::shell::commands::activation::request_token;
+
+                                return request_token(
+                                    Some(desktop_id.clone()),
+                                    self.core.main_window_id(),
+                                )
+                                .map(move |token_opt| {
+                                    action::app(Message::OpenDesktopId(
+                                        desktop_id.clone(),
+                                        match token_opt {
+                                            Some(some) => ActivationToken::Some(some),
+                                            None => ActivationToken::None,
+                                        },
+                                    ))
+                                });
+                            }
+                        }
+                        ActivationToken::None => {}
+                        ActivationToken::Some(value) => {
+                            env_vars.push(("XDG_ACTIVATION_TOKEN".to_string(), value));
+                        }
+                    }
+
+                    return self.open_desktop_id(desktop_id, env_vars);
                 }
             }
             Message::Operation(kind, backend_name, package_id, info) => {
