@@ -3,7 +3,6 @@ use sha2::Digest;
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
-    fs,
     io::Write,
     path::PathBuf,
     time::Instant,
@@ -24,14 +23,14 @@ pub struct Constellations {
 }
 
 impl Constellations {
-    pub fn new(locale: &str) -> Result<Self, Box<dyn Error>> {
+    pub async fn new(locale: &str) -> Result<Self, Box<dyn Error>> {
         let mut this = Self {
             url: "https://apt.pop-os.org/cosmic-constellations".to_string(),
             appstream_caches: Vec::new(),
             store: Store::new()?,
         };
         //TODO: content address catalog.xml and only download if changed
-        this.update_catalog(true)?;
+        this.update_catalog(true).await?;
         this.appstream_caches.push(AppstreamCache::new(
             "constellations".to_string(),
             fl!("constellations"),
@@ -67,11 +66,8 @@ impl Constellations {
         if missing.is_empty() {
             return;
         }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            log::warn!("no async runtime to download {} icons on", missing.len());
-            return;
-        };
-        runtime.spawn(async move {
+
+        tokio::spawn(async move {
             futures::stream::iter(missing)
                 .for_each_concurrent(8, |(url, version)| async move {
                     let bytes = match reqwest::get(&url).await.and_then(|r| r.error_for_status()) {
@@ -92,28 +88,32 @@ impl Constellations {
         });
     }
 
-    fn update_catalog(&self, refresh: bool) -> Result<bool, Box<dyn Error>> {
+    async fn update_catalog(&self, refresh: bool) -> Result<bool, Box<dyn Error>> {
         let catalog_path = Self::catalog_path()?;
         if !refresh && catalog_path.exists() {
             return Ok(false);
         }
         if let Some(parent) = catalog_path.parent() {
-            fs::create_dir_all(parent)?;
+            tokio::fs::create_dir_all(parent).await?;
         }
 
-        let bytes = futures::executor::block_on(async {
-            reqwest::get(format!("{}/catalog.xml", self.url))
-                .await?
-                .error_for_status()?
-                .bytes()
-                .await
-        })?;
+        let bytes = reqwest::get(format!("{}/catalog.xml", self.url))
+            .await?
+            .error_for_status()?
+            .bytes()
+            .await?;
 
-        atomicwrites::AtomicFile::new(
-            &catalog_path,
-            atomicwrites::OverwriteBehavior::AllowOverwrite,
-        )
-        .write(|file| file.write_all(&bytes))?;
+        tokio::task::spawn_blocking(move || {
+            atomicwrites::AtomicFile::new(
+                &catalog_path,
+                atomicwrites::OverwriteBehavior::AllowOverwrite,
+            )
+            .write(|file| file.write_all(&bytes))
+        })
+        .await
+        .map_err(|_: tokio::task::JoinError| {
+            std::io::Error::other("tokio task failed to join")
+        })??;
 
         Ok(true)
     }
@@ -121,7 +121,7 @@ impl Constellations {
 
 impl Backend for Constellations {
     fn load_caches(&mut self, refresh: bool) -> Result<(), Box<dyn Error>> {
-        self.update_catalog(refresh)?;
+        tokio::runtime::Handle::current().block_on(self.update_catalog(refresh))?;
         for appstream_cache in self.appstream_caches.iter_mut() {
             appstream_cache.reload();
         }
@@ -170,6 +170,7 @@ impl Backend for Constellations {
         op: &Operation,
         mut callback: Box<dyn FnMut(f32) + 'static>,
     ) -> Result<(), Box<dyn Error>> {
+        let runtime = tokio::runtime::Handle::current();
         match op.kind {
             OperationKind::Install => {
                 log::info!("installing packages {:?}", op.package_ids);
@@ -208,9 +209,7 @@ impl Backend for Constellations {
                 for (_package_id, url, sha256, size) in artifacts.iter() {
                     //TODO: validate url is in self.url?
                     //TODO: size limit?
-                    let mut response =
-                        futures::executor::block_on(async { reqwest::get(url).await })?
-                            .error_for_status()?;
+                    let mut response = runtime.block_on(reqwest::get(url))?.error_for_status()?;
                     if response.content_length() != Some(*size) {
                         return Err(format!(
                             "{} content length {:?} does not match expected {}",
@@ -226,9 +225,7 @@ impl Backend for Constellations {
                     let mut written = 0;
                     let mut hasher = sha2::Sha256::new();
                     let mut progress_time = Instant::now();
-                    while let Some(chunk) =
-                        futures::executor::block_on(async { response.chunk().await })?
-                    {
+                    while let Some(chunk) = runtime.block_on(response.chunk())? {
                         hasher.update(&chunk);
                         file.write_all(&chunk)?;
                         written += u64::try_from(chunk.len())?;
