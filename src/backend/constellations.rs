@@ -145,14 +145,12 @@ impl Backend for Constellations {
             let Some(info) = appstream_cache.infos.get(&id) else {
                 continue;
             };
-            let mut extra = HashMap::new();
-            extra.insert("bundle_name".to_string(), bundle.name.clone());
             installed.push(Package {
                 id: id.clone(),
                 icon: appstream_cache.icon(info),
                 info: info.clone(),
                 version: package.version.clone(),
-                extra,
+                extra: HashMap::new(),
             });
         }
         Ok(installed)
@@ -283,11 +281,8 @@ impl Backend for Constellations {
 
                 let mut slugs = HashSet::with_capacity(op.package_ids.len());
                 for bundle in self.store.bundles()? {
-                    let Some(package) = bundle.package else {
-                        continue;
-                    };
                     for package_id in op.package_ids.iter() {
-                        if &AppId::new(&package.package_id) == package_id {
+                        if &AppId::new(&bundle.package_id()) == package_id {
                             slugs.insert(bundle.slug.clone());
                             break;
                         }
