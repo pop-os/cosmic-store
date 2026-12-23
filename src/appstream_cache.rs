@@ -352,7 +352,7 @@ impl AppstreamCache {
         let duration = start.elapsed();
         log::info!("saved cache {:?} in {:?}", cache_name, duration);
     }
-    
+
     fn unmap_pkgnames(
         pkgnames_map: &mut HashMap<String, HashSet<AppId>>,
         app_id: &AppId,
@@ -614,7 +614,14 @@ impl AppstreamCache {
         &self,
         path: P,
         reader: R,
-    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<(Component, i64)>), Box<dyn Error>> {
+    ) -> Result<
+        (
+            Option<String>,
+            Vec<(AppId, Arc<AppInfo>)>,
+            Vec<(Component, i64)>,
+        ),
+        Box<dyn Error>,
+    > {
         let start = Instant::now();
         let path = path.as_ref();
         //TODO: just running this and not saving the results makes a huge memory leak!
@@ -627,7 +634,10 @@ impl AppstreamCache {
             .get("version")
             .ok_or_else(|| ParseError::missing_attribute("version", "collection"))?;
         let origin_opt = e.attributes.get("origin");
-        let priority_opt = e.attributes.get("priority").and_then(|x| x.parse::<i64>().ok());
+        let priority_opt = e
+            .attributes
+            .get("priority")
+            .and_then(|x| x.parse::<i64>().ok());
         let _arch_opt = e.attributes.get("architecture");
         let addons = Mutex::new(Vec::new());
         let infos: Vec<_> = e
@@ -639,7 +649,12 @@ impl AppstreamCache {
                 {
                     match Component::try_from(e) {
                         Ok(component) => {
-                            let priority = e.attributes.get("priority").and_then(|x| x.parse::<i64>().ok()).or(priority_opt).unwrap_or(0);
+                            let priority = e
+                                .attributes
+                                .get("priority")
+                                .and_then(|x| x.parse::<i64>().ok())
+                                .or(priority_opt)
+                                .unwrap_or(0);
                             match component.kind {
                                 ComponentKind::DesktopApplication => {}
                                 ComponentKind::Addon => {
@@ -715,7 +730,14 @@ impl AppstreamCache {
         &self,
         path: P,
         reader: R,
-    ) -> Result<(Option<String>, Vec<(AppId, Arc<AppInfo>)>, Vec<(Component, i64)>), Box<dyn Error>> {
+    ) -> Result<
+        (
+            Option<String>,
+            Vec<(AppId, Arc<AppInfo>)>,
+            Vec<(Component, i64)>,
+        ),
+        Box<dyn Error>,
+    > {
         let start = Instant::now();
         let path = path.as_ref();
 
@@ -739,7 +761,8 @@ impl AppstreamCache {
         );
 
         // Extract metadata from first document
-        let (origin_opt, media_base_url_opt, priority_opt) = if let Some(first_doc) = values.first() {
+        let (origin_opt, media_base_url_opt, priority_opt) = if let Some(first_doc) = values.first()
+        {
             (
                 first_doc["Origin"].as_str().map(|x| x.to_string()),
                 first_doc["MediaBaseUrl"].as_str().map(|x| x.to_string()),

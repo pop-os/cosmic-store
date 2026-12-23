@@ -257,10 +257,8 @@ impl App {
             // Do not show buttons while waiting for refresh
         } else if let Some(package) = installed {
             let view_more_button = if selected_info.provides.contains(&theme_provide) {
-                //TODO: store the ID of the active theme somewhere!
-                let theme = theme::active();
-                let cosmic = theme.cosmic();
-                if package.extra.get("bundle_name") != Some(&cosmic.name) {
+                let active = self.active_bundle_id.as_deref() == Some(package.id.raw());
+                if !active {
                     buttons.push(
                         widget::button::suggested(fl!("apply"))
                             .on_press(Message::ConstellationApply(selected_id.clone()))

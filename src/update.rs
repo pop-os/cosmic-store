@@ -154,30 +154,25 @@ impl App {
                     use cosmic_theme_bundle_config::Store;
 
                     let store = Store::new()?;
-                    for bundle in store.bundles()? {
-                        let Some(package) = bundle.package else {
-                            continue;
-                        };
-                        if &AppId::new(&package.package_id) == id {
-                            store.activate(&bundle.slug)?;
+                    let Some(bundle) = store.bundle_by_id(id.raw())? else {
+                        return Err(format!("failed to find constellation {}", id.raw()).into());
+                    };
+                    store.activate(&bundle.slug)?;
 
-                            let is_dark = bundle.mode.is_dark();
-                            let helper = ThemeMode::config()?;
-                            let mut theme_mode = match ThemeMode::get_entry(&helper) {
-                                Ok(config) => config,
-                                Err((errs, config)) => {
-                                    log::warn!("failed to load theme mode: {:?}", errs);
-                                    config
-                                }
-                            };
-                            if theme_mode.is_dark != is_dark {
-                                theme_mode.set_is_dark(&helper, is_dark)?;
-                            }
-
-                            return Ok(());
+                    let is_dark = bundle.mode.is_dark();
+                    let helper = ThemeMode::config()?;
+                    let mut theme_mode = match ThemeMode::get_entry(&helper) {
+                        Ok(config) => config,
+                        Err((errs, config)) => {
+                            log::warn!("failed to load theme mode: {:?}", errs);
+                            config
                         }
+                    };
+                    if theme_mode.is_dark != is_dark {
+                        theme_mode.set_is_dark(&helper, is_dark)?;
                     }
-                    Err(format!("failed to find constellation {}", id.raw()).into())
+
+                    Ok(())
                 }
 
                 return Task::future(async move {
@@ -1038,9 +1033,6 @@ impl App {
                         }
                     }
                 }
-            }
-            Message::SystemThemeModeChange(_theme_mode) => {
-                return self.update_config();
             }
             Message::ToggleContextPage(context_page) => {
                 //TODO: ensure context menus are closed
