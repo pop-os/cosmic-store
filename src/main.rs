@@ -365,7 +365,6 @@ pub enum Message {
     ScreenshotGalleryNext,
     ToggleUninstallPurgeData(bool),
     SelectedSource(usize),
-    SystemThemeModeChange(cosmic_theme::ThemeMode),
     ToggleContextPage(ContextPage),
     UpdateAll,
     Updates((BackendName, Vec<(BackendName, Package)>)),
@@ -450,6 +449,7 @@ pub struct App {
     pub gpus: Option<Arc<[cosmic_launch::gpu::Descriptor]>>,
     pub locale: String,
     pub app_themes: Vec<String>,
+    pub active_bundle_id: Option<String>,
     pub apps: Arc<Apps>,
     pub category_index: Arc<CategoryIndex>,
     pub backends: Backends,
@@ -2229,6 +2229,7 @@ impl Application for App {
             #[cfg(feature = "desktop")]
             gpus,
             app_themes,
+            active_bundle_id: backend::load_active_bundle_id(),
             apps: Arc::new(Apps::new()),
             category_index: Arc::new(CategoryIndex::new()),
             backends: Backends::new(),
@@ -2864,9 +2865,26 @@ impl Application for App {
         widget::space().into()
     }
 
+    fn system_theme_update(
+        &mut self,
+        _keys: &[&'static str],
+        _new_theme: &cosmic_theme::Theme,
+    ) -> Task<Self::Message> {
+        self.active_bundle_id = backend::load_active_bundle_id();
+        Task::none()
+    }
+
+    fn system_theme_mode_update(
+        &mut self,
+        _keys: &[&'static str],
+        _new_theme: &cosmic_theme::ThemeMode,
+    ) -> Task<Self::Message> {
+        self.active_bundle_id = backend::load_active_bundle_id();
+        self.update_config()
+    }
+
     fn subscription(&self) -> Subscription<Self::Message> {
         struct ConfigSubscription;
-        struct ThemeSubscription;
 
         let mut subscriptions = vec![
             event::listen_with(|event, status, _window_id| match event {
@@ -2886,7 +2904,7 @@ impl Application for App {
                 Event::Window(WindowEvent::CloseRequested) => Some(Message::WindowClose),
                 _ => None,
             }),
-            cosmic_config::config_subscription(
+            cosmic_config::config_subscription::<_, Config>(
                 TypeId::of::<ConfigSubscription>(),
                 Self::APP_ID.into(),
                 CONFIG_VERSION,
@@ -2895,18 +2913,7 @@ impl Application for App {
                 if !update.errors.is_empty() {
                     log::debug!("errors loading config: {:?}", update.errors);
                 }
-                Message::SystemThemeModeChange(update.config)
-            }),
-            cosmic_config::config_subscription::<_, cosmic_theme::ThemeMode>(
-                TypeId::of::<ThemeSubscription>(),
-                cosmic_theme::THEME_MODE_ID.into(),
-                cosmic_theme::ThemeMode::version(),
-            )
-            .map(|update| {
-                if !update.errors.is_empty() {
-                    log::debug!("errors loading theme mode: {:?}", update.errors);
-                }
-                Message::SystemThemeModeChange(update.config)
+                Message::Config(update.config)
             }),
         ];
 

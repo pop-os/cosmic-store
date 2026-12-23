@@ -108,6 +108,19 @@ pub trait Backend: fmt::Debug + Send + Sync {
 // BTreeMap for stable sort order
 pub type Backends = BTreeMap<BackendName, Arc<dyn Backend>>;
 
+/// Package ID of the active theme bundle for the current theme mode.
+pub fn load_active_bundle_id() -> Option<String> {
+    #[cfg(feature = "constellations")]
+    {
+        let store = cosmic_theme_bundle_config::Store::new().ok()?;
+        store.active_id(store.current_mode()).ok().flatten()
+    }
+    #[cfg(not(feature = "constellations"))]
+    {
+        None
+    }
+}
+
 /// Load store backends using rayon parallelism and concurrency.
 pub fn backends<'a>(
     locale: &'a str,
