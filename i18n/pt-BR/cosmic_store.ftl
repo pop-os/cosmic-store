@@ -1,4 +1,4 @@
-app-name = Loja de Aplicativos
+app-name = Loja do COSMIC
 comment = Loja de aplicativos do ambiente COSMIC
 back = Voltar
 cancel = Cancelar
@@ -54,7 +54,7 @@ uninstall-app = Desinstalar { $name }?
 uninstall-app-warning = A desinstalação de { $name } apagará todos os dados do aplicativo.
 # Nav Pages
 explore = Explorar
-create = Criar
+create = Criação
 work = Trabalho
 develop = Desenvolvimento
 learn = Educação

@@ -1,0 +1,17 @@
+dismiss = Xabarni yopiş
+remove = Olib taşlaş
+create = Ijod
+theme = Mavzu
+appearance = Taşqi köriniş
+light = Yoruğ
+back = Orqaga
+details = Tafsilotlar
+dark = Qoronği
+cancel = Bekor qiliş
+open = Oçiş
+cancelled = Bekor qilindi
+match-desktop = Iş stoli mavzusiga moslaş
+settings = Sozlamalar
+complete = Yakunlandi
+pending = Kutilmoqda
+failed = Bajarilmadi
