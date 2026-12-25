@@ -94,7 +94,7 @@ fn convert_markup(markup: &str) -> Result<String, Box<dyn Error>> {
     for node in xmltree::Element::parse_all(markup.as_bytes())? {
         write_node(&mut s, &node, 0)?;
     }
-    Ok(s)
+    Ok(s.trim_end().to_string())
 }
 
 // Replaced Icon due to skip_field not supported in bitcode
