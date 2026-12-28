@@ -35,6 +35,7 @@ fn write_node(
     s: &mut String,
     node: &xmltree::XMLNode,
     recursion: usize,
+    trim_trailing_whitespace: bool,
 ) -> Result<(), Box<dyn Error>> {
     if recursion >= 4 {
         return Err("maximum recursion level reached".to_string().into());
@@ -44,17 +45,17 @@ fn write_node(
             //TODO: actually style these
             "b" | "em" => {
                 for child in element.children.iter() {
-                    write_node(s, child, recursion + 1)?;
+                    write_node(s, child, recursion + 1, false)?;
                 }
             }
             "code" | "pre" => {
                 for child in element.children.iter() {
-                    write_node(s, child, recursion + 1)?;
+                    write_node(s, child, recursion + 1, false)?;
                 }
             }
             "li" => {
                 for child in element.children.iter() {
-                    write_node(s, child, recursion + 1)?;
+                    write_node(s, child, recursion + 1, false)?;
                 }
             }
             "ol" | "p" | "ul" => {
@@ -67,7 +68,7 @@ fn write_node(
                     } else if element.name == "ul" {
                         write!(s, " * ")?;
                     }
-                    write_node(s, child, recursion + 1)?;
+                    write_node(s, child, recursion + 1, false)?;
                 }
                 if !s.ends_with("\n") {
                     writeln!(s)?;
@@ -86,15 +87,21 @@ fn write_node(
             return Err(format!("unknown node {:?}", node).into());
         }
     }
+    if trim_trailing_whitespace {
+        let trimmed_len = s.trim_end().len();
+        s.truncate(trimmed_len);
+    }
     Ok(())
 }
 
 fn convert_markup(markup: &str) -> Result<String, Box<dyn Error>> {
     let mut s = String::new();
-    for node in xmltree::Element::parse_all(markup.as_bytes())? {
-        write_node(&mut s, &node, 0)?;
+    let nodes = xmltree::Element::parse_all(markup.as_bytes())?;
+    let last_node_index = nodes.len().saturating_sub(1);
+    for (index, node) in nodes.iter().enumerate() {
+        write_node(&mut s, node, 0, index == last_node_index)?;
     }
-    Ok(s.trim_end().to_string())
+    Ok(s)
 }
 
 // Replaced Icon due to skip_field not supported in bitcode
