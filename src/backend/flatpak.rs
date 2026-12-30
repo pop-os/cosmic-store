@@ -426,11 +426,14 @@ impl Backend for Flatpak {
                             tx.add_install_flatpakref(&bytes)?;
                         }
                     } else {
+                        let mut added = false;
+                        let mut last_error = None;
                         for r_str in info.flatpak_refs.iter() {
                             let r = match Ref::parse(r_str) {
                                 Ok(ok) => ok,
                                 Err(err) => {
                                     log::warn!("failed to parse flatpak ref {:?}: {}", r_str, err);
+                                    last_error = Some(err);
                                     continue;
                                 }
                             };
@@ -457,6 +460,7 @@ impl Backend for Flatpak {
                                             remote_name,
                                             err
                                         );
+                                        last_error = Some(err);
                                         continue;
                                     }
                                 };
@@ -467,9 +471,17 @@ impl Backend for Flatpak {
                                     remote_name
                                 );
                                 tx.add_install(&remote_name, r_str, &[])?;
+                                added = true;
                                 //TODO: install all refs?
                                 break;
                             }
+                        }
+                        if !added {
+                            return Err(match last_error {
+                                Some(err) => err.into(),
+                                None => format!("{} not found in {}", info.name, info.source_name)
+                                    .into(),
+                            });
                         }
                     }
                 }
