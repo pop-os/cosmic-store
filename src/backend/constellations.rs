@@ -97,6 +97,17 @@ impl Constellations {
             tokio::fs::create_dir_all(parent).await?;
         }
 
+        match self.download_catalog(catalog_path.clone()).await {
+            Ok(()) => Ok(true),
+            Err(err) if catalog_path.exists() => {
+                log::warn!("failed to update catalog, using the cached one: {}", err);
+                Ok(false)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    async fn download_catalog(&self, catalog_path: PathBuf) -> Result<(), Box<dyn Error>> {
         let bytes = reqwest::get(format!("{}/catalog.xml", self.url))
             .await?
             .error_for_status()?
@@ -115,7 +126,7 @@ impl Constellations {
             std::io::Error::other("tokio task failed to join")
         })??;
 
-        Ok(true)
+        Ok(())
     }
 }
 
