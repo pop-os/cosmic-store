@@ -2203,6 +2203,7 @@ impl Application for App {
                 .icon(nav_page.icon())
                 .text(nav_page.title())
                 .data::<NavPage>(nav_page)
+                .divider_above(nav_page == NavPage::Installed)
                 .id();
             if nav_page == NavPage::default() {
                 //TODO: save last page?
