@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use std::{
+    collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
     path::PathBuf,
-    sync::{Mutex, OnceLock},
-    time::SystemTime,
+    sync::{LazyLock, Mutex, OnceLock},
+    time::{Duration, Instant, SystemTime},
 };
 use tokio::sync::Notify;
 
 /// Maximum number of URLs to take from queue per tick
 const MAX_BATCH_SIZE: usize = 5;
+
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+const RETRY_DELAY: Duration = Duration::from_secs(300);
 
 /// A folder of downloaded files keyed by URL and app version, trimmed to a size limit.
 pub struct DiskCache {
@@ -116,11 +121,52 @@ fn notify() -> &'static Notify {
     NOTIFY.get_or_init(Notify::new)
 }
 
+static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .connect_timeout(TIMEOUT)
+        .read_timeout(TIMEOUT)
+        .build()
+        .unwrap_or_default()
+});
+
+static FAILED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
+
+pub async fn download(url: &str) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+    let bytes = CLIENT
+        .get(url)
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
+    image::guess_format(&bytes)?;
+    Ok(bytes.to_vec())
+}
+
+pub fn mark_failed(url: &str) {
+    if let Ok(mut failed) = FAILED.lock() {
+        failed.insert(url.to_string(), Instant::now());
+    }
+}
+
+pub fn clear_failed(url: &str) {
+    if let Ok(mut failed) = FAILED.lock() {
+        failed.remove(url);
+    }
+}
+
 /// Queue a URL (for the given app version) for background download if not
 /// already cached
 pub fn queue(url: &str, version: &str) {
     // Skip if already cached
     if PREVIEWS.path(url, version).is_some_and(|p| p.exists()) {
+        return;
+    }
+    if FAILED.lock().is_ok_and(|failed| {
+        failed
+            .get(url)
+            .is_some_and(|time| time.elapsed() < RETRY_DELAY)
+    }) {
         return;
     }
     if let Ok(mut queue) = PENDING.lock() {

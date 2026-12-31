@@ -3124,39 +3124,24 @@ impl Application for App {
                                 }
 
                                 log::debug!("screenshot fetch: {}", url);
-                                match reqwest::get(&url).await {
-                                    Ok(response) => match response.bytes().await {
-                                        Ok(bytes) => {
-                                            let data = bytes.to_vec();
-                                            // Save to cache
-                                            if let Err(e) = preview_cache::PREVIEWS
-                                                .save_to_cache(&url, &version, &data)
-                                            {
-                                                log::warn!(
-                                                    "failed to cache screenshot {}: {}",
-                                                    url,
-                                                    e
-                                                );
-                                            }
-                                            let _ = msg_tx
-                                                .send(Message::SelectedScreenshot(
-                                                    screenshot_i,
-                                                    url.clone(),
-                                                    data,
-                                                ))
-                                                .await;
+                                match preview_cache::download(&url).await {
+                                    Ok(data) => {
+                                        if let Err(e) = preview_cache::PREVIEWS
+                                            .save_to_cache(&url, &version, &data)
+                                        {
+                                            log::warn!("failed to cache screenshot {}: {}", url, e);
                                         }
-                                        Err(err) => {
-                                            log::warn!(
-                                                "failed to read screenshot from {}: {}",
-                                                url,
-                                                err
-                                            );
-                                        }
-                                    },
+                                        let _ = msg_tx
+                                            .send(Message::SelectedScreenshot(
+                                                screenshot_i,
+                                                url.clone(),
+                                                data,
+                                            ))
+                                            .await;
+                                    }
                                     Err(err) => {
                                         log::warn!(
-                                            "failed to request screenshot from {}: {}",
+                                            "failed to download screenshot from {}: {}",
                                             url,
                                             err
                                         );
@@ -3180,10 +3165,15 @@ impl Application for App {
                     let pending = preview_cache::take_pending();
                     for (url, version) in &pending {
                         log::debug!("preview fetch: {}", url);
-                        if let Ok(resp) = reqwest::get(url).await {
-                            if let Ok(bytes) = resp.bytes().await {
-                                bytes_since_limit_check += bytes.len() as u64;
-                                let _ = preview_cache::PREVIEWS.save_to_cache(url, version, &bytes);
+                        match preview_cache::download(url).await {
+                            Ok(data) => {
+                                bytes_since_limit_check += data.len() as u64;
+                                let _ = preview_cache::PREVIEWS.save_to_cache(url, version, &data);
+                                preview_cache::clear_failed(url);
+                            }
+                            Err(err) => {
+                                log::warn!("failed to download preview {}: {}", url, err);
+                                preview_cache::mark_failed(url);
                             }
                         }
                     }
