@@ -219,8 +219,11 @@ impl AppInfo {
             }
         };
         let developer_name = component
-            .developer_name
+            .developer
             .as_ref()
+            .map(|developer| &developer.name)
+            .filter(|name| !name.is_empty())
+            .or(component.developer_name.as_ref())
             .map_or("", |x| get_translatable(x, locale));
         let description_markup = component
             .description
