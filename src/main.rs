@@ -146,7 +146,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut settings = Settings::default();
     settings = settings.theme(config.app_theme.theme());
-    settings = settings.size_limits(Limits::NONE.min_width(420.0).min_height(300.0));
+    settings = settings.size_limits(Limits::NONE.min_width(360.0).min_height(300.0));
     settings = settings.exit_on_close(false);
 
     let mut flags = Flags {
@@ -2330,7 +2330,7 @@ impl Application for App {
         if self.core.main_window_id().is_none() {
             // Create window if required
             let (window_id, task) = window::open(window::Settings {
-                min_size: Some(Size::new(420.0, 300.0)),
+                min_size: Some(Size::new(360.0, 300.0)),
                 decorations: false,
                 exit_on_close_request: false,
                 ..Default::default()
